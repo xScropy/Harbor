@@ -15,10 +15,25 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 
-const TAG = process.env.HARBOR_LIBMPV_ANDROID_TAG ?? "2026-09-17";
-// SHA-256 of the release APK. Required unless HARBOR_LIBMPV_ANDROID_SHA256 is set.
-const SHA256 = process.env.HARBOR_LIBMPV_ANDROID_SHA256 ?? "";
+const TAG = "2026-09-17";
+// Release assets, pinned by SHA-256. The arm64-only APK is a quarter the size of
+// the universal one, so it is used whenever arm64 is the only ABI wanted.
+const ASSETS = {
+  arm64: {
+    name: "app-default-arm64-v8a-release.apk",
+    sha256: "0b0e0a534dd6b8d2b117f06952e0600064ad97702e48bff02543e3e32107803d",
+  },
+  universal: {
+    name: "app-default-universal-release.apk",
+    sha256: "c3b505e45b919b767b9867e7f0d16fd823d77bc7c9a6e6b181b80ea60c018a70",
+  },
+};
 const ABIS = (process.env.HARBOR_ANDROID_ABIS ?? "arm64-v8a").split(",").filter(Boolean);
+const asset = ABIS.length === 1 && ABIS[0] === "arm64-v8a" ? ASSETS.arm64 : ASSETS.universal;
+const APK_URL =
+  process.env.HARBOR_LIBMPV_ANDROID_URL ??
+  `https://github.com/mpv-android/mpv-android/releases/download/${TAG}/${asset.name}`;
+const SHA256 = process.env.HARBOR_LIBMPV_ANDROID_SHA256 ?? asset.sha256;
 const SKIP = new Set(["libplayer.so"]);
 const KEEP = new Set(["libffmpeg.so", "libffprobe.so"]);
 
@@ -47,41 +62,12 @@ if (
   process.exit(0);
 }
 
-async function resolveApkUrl() {
-  if (process.env.HARBOR_LIBMPV_ANDROID_URL) return process.env.HARBOR_LIBMPV_ANDROID_URL;
-  const headers = { Accept: "application/vnd.github+json" };
-  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const res = await fetch(
-    `https://api.github.com/repos/mpv-android/mpv-android/releases/tags/${TAG}`,
-    { headers },
-  );
-  if (!res.ok) throw new Error(`release lookup failed (${res.status} ${res.statusText})`);
-  const release = await res.json();
-  const apks = (release.assets ?? []).filter((a) => a.name.endsWith(".apk"));
-  // One APK that carries every ABI is preferred; fall back to a per-ABI build
-  // when only one ABI is wanted.
-  const pick =
-    apks.find((a) => /universal/i.test(a.name)) ??
-    (ABIS.length === 1 ? apks.find((a) => a.name.includes(ABIS[0])) : undefined);
-  if (!pick) {
-    throw new Error(`no usable APK in release ${TAG}: ${apks.map((a) => a.name).join(", ")}`);
-  }
-  log(`release asset ${pick.name}`);
-  return pick.browser_download_url;
-}
-
 try {
-  const url = await resolveApkUrl();
-  log(`fetching ${url}`);
-  const res = await fetch(url, { redirect: "follow" });
+  log(`fetching ${APK_URL}`);
+  const res = await fetch(APK_URL, { redirect: "follow" });
   if (!res.ok) throw new Error(`download failed (${res.status} ${res.statusText})`);
   const apk = Buffer.from(await res.arrayBuffer());
   const got = digest(apk);
-  if (!SHA256) {
-    throw new Error(
-      `no checksum pinned for ${TAG}. Verify the download, then set HARBOR_LIBMPV_ANDROID_SHA256=${got}`,
-    );
-  }
   if (got !== SHA256) throw new Error(`checksum mismatch (expected ${SHA256}, got ${got})`);
 
   const entries = unzipSync(new Uint8Array(apk), {

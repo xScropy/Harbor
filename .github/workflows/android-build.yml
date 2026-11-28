@@ -1,12 +1,19 @@
 name: android-build
 
 # Builds the Android phone and tablet APK (arm64). The TV build is separate.
+#
+# A branch push that touches the Android files uploads the APK as a run
+# artifact. An `android-v*` tag also publishes it as a GitHub prerelease. Those
+# tags are separate from `v*`, which starts the desktop release (tauri-build.yml).
 on:
   workflow_dispatch:
   push:
+    # Listing tags alone would stop branch pushes from triggering at all.
+    branches:
+      - "**"
     tags:
-      - "v*"
-      - "V*"
+      - "android-v*"
+    # Not applied to tag pushes.
     paths:
       - ".github/workflows/android-build.yml"
       - "scripts/android-gen-patch.mjs"
@@ -83,8 +90,6 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Stage the mpv-android runtime
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: pnpm run setup:libmpv-android
 
       # Built from pinned sources (scripts/build-ffmpeg-android.sh); cached on
@@ -145,3 +150,25 @@ jobs:
           name: harbor-android-arm64
           path: dist-android/harbor-android-arm64.apk
           if-no-files-found: error
+
+  release:
+    name: Publish prerelease
+    needs: apk
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: harbor-android-arm64
+
+      - name: Name the APK after the tag
+        run: mv harbor-android-arm64.apk "harbor-${GITHUB_REF_NAME}-arm64.apk"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          generate_release_notes: true
+          files: harbor-${{ github.ref_name }}-arm64.apk
+          fail_on_unmatched_files: true
