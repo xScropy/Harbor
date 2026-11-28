@@ -10,6 +10,7 @@ on:
     paths:
       - ".github/workflows/android-build.yml"
       - "scripts/android-gen-patch.mjs"
+      - "scripts/build-ffmpeg-android.sh"
       - "scripts/fetch-libmpv-android.mjs"
       - "src-tauri/plugins/harbor-android/**"
       - "src-tauri/src/mobile.rs"
@@ -19,6 +20,7 @@ on:
     paths:
       - ".github/workflows/android-build.yml"
       - "scripts/android-gen-patch.mjs"
+      - "scripts/build-ffmpeg-android.sh"
       - "scripts/fetch-libmpv-android.mjs"
       - "src-tauri/plugins/harbor-android/**"
       - "src-tauri/src/mobile.rs"
@@ -84,6 +86,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: pnpm run setup:libmpv-android
+
+      # Built from pinned sources (scripts/build-ffmpeg-android.sh); cached on
+      # that script, which carries every version.
+      - name: Restore the Android ffmpeg build
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            src-tauri/plugins/harbor-android/android/src/main/jniLibs/arm64-v8a/libffmpeg.so
+            src-tauri/plugins/harbor-android/android/src/main/jniLibs/arm64-v8a/libffprobe.so
+            src-tauri/plugins/harbor-android/android/src/main/jniLibs/arm64-v8a/.ffmpeg-build
+          key: ffmpeg-android-arm64-${{ hashFiles('scripts/build-ffmpeg-android.sh') }}
+
+      - name: Build ffmpeg for Android
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: pnpm run setup:ffmpeg-android
 
       - name: Generate the Android project
         run: pnpm run android:mobile:init

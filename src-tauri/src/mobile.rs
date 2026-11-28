@@ -9,10 +9,10 @@
 // future edit. Two builders keep the desktop path literally unchanged.
 //
 // What Android gets: the librqbit torrent engine and its localhost stream
-// server, the proxy, the LAN web server, settings, and the fetch bridge. What
-// it does not get, and why, is listed in the handoff: no mpv, so no on-demand
-// native playback path (the webview plays it), and no ffmpeg sidecar, so no
-// thumbnails, transcode, DVR, subtitle extract, autosync or trailers.
+// server, the proxy, the LAN web server, settings, the fetch bridge, native
+// libmpv playback into the harbor-android plugin's SurfaceView (mpv_android.rs),
+// and Chromecast, DLNA, Roku and AirPlay casting. The phone and TV apps share
+// this builder; they differ only in the page their window loads.
 
 use tauri_plugin_harbor_android::HarborAndroidExt;
 
@@ -21,33 +21,6 @@ use crate::{
     media_server, mpv, power, proc_mem, settings_store, stream_proxy, streams, stremio_auth,
     subtitle_credentials, temp_prune, torrent_engine, transcode, web_server,
 };
-
-// Desktop answers this from dlna.rs, but that module is #[cfg(desktop)] because
-// it pulls mdns-sd, which Android does not build. The QR hand-off encodes this
-// address, so without a mobile copy onboarding falls back to typing a TMDB key
-// on a remote. Connecting a UDP socket picks the interface the kernel would
-// actually route through; no packet is sent.
-#[tauri::command]
-fn lan_ip() -> Option<String> {
-    use std::net::{IpAddr, UdpSocket};
-    for target in ["1.1.1.1:80", "8.8.8.8:80", "192.168.1.1:80"] {
-        let Ok(sock) = UdpSocket::bind("0.0.0.0:0") else {
-            continue;
-        };
-        if sock.connect(target).is_err() {
-            continue;
-        }
-        let Ok(addr) = sock.local_addr() else {
-            continue;
-        };
-        if let IpAddr::V4(v4) = addr.ip() {
-            if !v4.is_loopback() && !v4.is_unspecified() {
-                return Some(v4.to_string());
-            }
-        }
-    }
-    None
-}
 
 // Same command names as desktop's fullscreen.rs, so the player's fullscreen
 // toggle works unchanged: immersive mode, locked to landscape while it lasts.
@@ -101,6 +74,8 @@ pub fn run() {
         .plugin(tauri_plugin_harbor_android::init())
         .manage(proxy_state)
         .manage(mpv::MpvState::new())
+        .manage(crate::thumbs::ThumbsState::new())
+        .manage(crate::dvr::DvrState::new())
         .manage(download::DownloadState::new())
         .setup(|app| {
             if let Err(error) = crash_report::initialize(app.handle()) {
@@ -112,7 +87,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            lan_ip,
+            crate::dlna::lan_ip,
             window_fullscreen_enter,
             window_fullscreen_exit,
             android_enter_pip,
@@ -182,6 +157,53 @@ pub fn run() {
             power::power_inhibit,
             stremio_auth::stremio_auth_start,
             transcode::cast_ffmpeg_present,
+            crate::cast::cast_discover,
+            crate::cast::cast_load,
+            crate::cast::cast_play,
+            crate::cast::cast_pause,
+            crate::cast::cast_seek,
+            crate::cast::cast_stop,
+            crate::cast::cast_status,
+            crate::cast::cast_reload,
+            crate::cast::cast_preview,
+            crate::cast::cast_volume,
+            crate::cast::cast_capabilities,
+            crate::subsync::moviehash::compute_moviehash,
+            crate::subsync::sync_subtitle,
+            crate::subsync::analysis_control::subsync_cancel_session,
+            crate::subsync::cache_audio::subsync_prepare_cache_audio,
+            crate::subsync::embedded_reference::subsync_embedded_reference,
+            crate::subsync::scorer::subsync_score_transform,
+            crate::subsync::scorer::subsync_preflight_candidates,
+            crate::subsync::torrent_sync::torrent_sync_availability,
+            crate::subsync::torrent_sync::torrent_sync_subtitle,
+            crate::subsync::torrent_sync::torrent_score_transform,
+            crate::subsync::audio_tracks::audio_probe_tracks,
+            crate::subsync::fingerprint::compute_chromaprint,
+            crate::subsync::asr::asr_transcribe_windows,
+            crate::subsync::moonshine::moonshine_model_status,
+            crate::subsync::moonshine::moonshine_runtime_install,
+            crate::subsync::moonshine::moonshine_model_download,
+            crate::subsync::moonshine::moonshine_model_remove,
+            crate::subsync::moonshine::moonshine_transcribe_windows,
+            crate::subsync::playback_vad::subsync_playback_speech,
+            crate::subsync::asr::asr_verify,
+            crate::sub_extract::subtitle_extract,
+            crate::sub_extract::subtitle_extract_ass,
+            crate::shaders::shader_download,
+            crate::shaders::shader_dir,
+            crate::anime4k::anime4k_download,
+            crate::anime4k::anime4k_dir,
+            crate::thumbs::thumbs_set_url,
+            crate::thumbs::thumbs_spawn_eager,
+            crate::thumbs::thumbs_get,
+            crate::thumbs::thumbs_prefetch,
+            crate::thumbs::thumbs_stop,
+            crate::dvr::dvr_start,
+            crate::dvr::dvr_stop,
+            crate::dvr::dvr_list,
+            crate::dvr::dvr_default_dir,
+            crate::dvr::dvr_reveal,
             mpv::mpv_probe,
             mpv::mpv_start,
             mpv::mpv_select_preloaded_tracks,
@@ -215,6 +237,8 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
+                crate::thumbs::shutdown(app_handle);
+                crate::dvr::shutdown(app_handle);
                 stream_proxy::shutdown(app_handle);
                 torrent_engine::stop();
                 crash_report::mark_clean_exit();

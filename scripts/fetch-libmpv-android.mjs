@@ -20,6 +20,7 @@ const TAG = process.env.HARBOR_LIBMPV_ANDROID_TAG ?? "2026-09-17";
 const SHA256 = process.env.HARBOR_LIBMPV_ANDROID_SHA256 ?? "";
 const ABIS = (process.env.HARBOR_ANDROID_ABIS ?? "arm64-v8a").split(",").filter(Boolean);
 const SKIP = new Set(["libplayer.so"]);
+const KEEP = new Set(["libffmpeg.so", "libffprobe.so"]);
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const jniLibs = join(
@@ -88,8 +89,12 @@ try {
   });
   for (const abi of ABIS) {
     const dir = join(jniLibs, abi);
-    rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
+    // Replace a previous release's libraries, but keep the ffmpeg executables
+    // scripts/build-ffmpeg-android.sh puts in the same directory.
+    for (const file of readdirSync(dir)) {
+      if (file.endsWith(".so") && !KEEP.has(file)) rmSync(join(dir, file), { force: true });
+    }
     let count = 0;
     for (const [name, data] of Object.entries(entries)) {
       if (!name.startsWith(`lib/${abi}/`)) continue;

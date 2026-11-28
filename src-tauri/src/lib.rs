@@ -52,9 +52,9 @@ mod web_server;
 // links libmpv, or exists purely to serve one of those. `desktop` is a cfg
 // alias emitted by tauri-build, so on Windows, macOS and Linux the predicate
 // is a compile-time true and the compiler sees exactly the tree it saw before.
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod airplay;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod anime4k;
 #[cfg(desktop)]
 mod app_icon;
@@ -69,7 +69,7 @@ mod native_module;
 mod startup_trace;
 #[cfg(desktop)]
 mod captions;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod cast;
 #[cfg(desktop)]
 mod cast_server;
@@ -90,9 +90,9 @@ mod window_placement;
 mod ytdlp_update;
 #[cfg(all(desktop, feature = "music"))]
 mod dj_deck;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod dlna;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod dvr;
 #[cfg(desktop)]
 mod external_player;
@@ -147,25 +147,25 @@ mod pip_mac;
 mod pip_window;
 #[cfg(desktop)]
 mod profile_audio;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod roku;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod shaders;
 #[cfg(desktop)]
 mod song_id;
 #[cfg(desktop)]
 mod song_id_gemini;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod indexed_mkv_subtitles;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod sub_extract;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod subsync;
 #[cfg(desktop)]
 mod svp;
 #[cfg(target_os = "windows")]
 mod taskbar;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod thumbs;
 #[cfg(desktop)]
 mod trailer;

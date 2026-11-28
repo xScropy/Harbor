@@ -389,5 +389,8 @@ pub async fn dvr_reveal(_app: AppHandle, path: String) -> Result<(), String> {
     {
         let _ = std::process::Command::new("xdg-open").arg(&target).spawn();
     }
+    // No file manager to hand a folder to; recordings stay in the app's folder.
+    #[cfg(target_os = "android")]
+    let _ = target;
     Ok(())
 }

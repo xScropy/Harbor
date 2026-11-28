@@ -40,6 +40,15 @@ fn default_max_height() -> u32 {
 }
 
 pub fn locate_ffmpeg() -> Option<std::path::PathBuf> {
+    // Built by scripts/build-ffmpeg-android.sh and installed as a native library.
+    #[cfg(target_os = "android")]
+    return crate::binary_lookup::android_native_binary("libffmpeg.so");
+    #[cfg(not(target_os = "android"))]
+    locate_ffmpeg_desktop()
+}
+
+#[cfg(not(target_os = "android"))]
+fn locate_ffmpeg_desktop() -> Option<std::path::PathBuf> {
     let mut owned: Vec<String> = Vec::new();
     if cfg!(windows) {
         owned.push("ffmpeg.exe".into());
@@ -206,6 +215,14 @@ pub fn ffmpeg_present() -> bool {
 }
 
 pub fn locate_ffprobe() -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "android")]
+    return crate::binary_lookup::android_native_binary("libffprobe.so");
+    #[cfg(not(target_os = "android"))]
+    locate_ffprobe_desktop()
+}
+
+#[cfg(not(target_os = "android"))]
+fn locate_ffprobe_desktop() -> Option<std::path::PathBuf> {
     let name = if cfg!(windows) {
         "ffprobe.exe"
     } else {

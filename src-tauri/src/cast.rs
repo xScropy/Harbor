@@ -487,13 +487,28 @@ fn dedupe_by_host(devices: Vec<CastDeviceInfo>) -> Vec<CastDeviceInfo> {
 }
 
 #[tauri::command]
-pub async fn cast_discover() -> Result<Vec<CastDeviceInfo>, String> {
+pub async fn cast_discover(app: tauri::AppHandle) -> Result<Vec<CastDeviceInfo>, String> {
+    // Android Wi-Fi drops inbound multicast unless a lock is held, which empties
+    // every mDNS and SSDP reply. Held only for the scan: it costs battery.
+    #[cfg(target_os = "android")]
+    let android = {
+        use tauri_plugin_harbor_android::HarborAndroidExt;
+        let android = app.harbor_android();
+        if let Err(error) = android.set_multicast_lock(true) {
+            eprintln!("[harbor::cast] {error}");
+        }
+        android
+    };
+    #[cfg(not(target_os = "android"))]
+    let _ = &app;
     let (cc, dl, rk, ap) = tokio::join!(
         discover_chromecasts(),
         discover_dlna(),
         discover_roku(),
         discover_airplay(),
     );
+    #[cfg(target_os = "android")]
+    let _ = android.set_multicast_lock(false);
     let merged: Vec<CastDeviceInfo> = cc.into_iter().chain(dl).chain(rk).chain(ap).collect();
     let mut out = dedupe_by_host(merged);
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));

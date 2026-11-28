@@ -11,6 +11,9 @@
 //      Rationale in docs/android/network_security_config.xml.
 //   2. android:supportsPictureInPicture on the main activity, for the player's
 //      picture-in-picture button (harbor-android plugin `enterPip`).
+//   3. Legacy JNI packaging, so the installer extracts libffmpeg.so and
+//      libffprobe.so to disk. They are executables, and Android runs nothing
+//      that stays compressed inside the APK.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,4 +60,23 @@ addAttribute(
 );
 
 writeFileSync(manifestPath, manifest);
-console.log("[android-gen] network security config and picture-in-picture applied");
+
+const gradlePath = join(root, "src-tauri", "gen", "android", "app", "build.gradle.kts");
+const marker = "// harbor: extract native executables";
+let gradle = readFileSync(gradlePath, "utf8");
+if (!gradle.includes(marker)) {
+  gradle += `
+${marker}
+android {
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+`;
+  writeFileSync(gradlePath, gradle);
+}
+console.log(
+  "[android-gen] network security config, picture-in-picture and native packaging applied",
+);
