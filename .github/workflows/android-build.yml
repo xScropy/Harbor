@@ -43,7 +43,8 @@ concurrency:
 
 env:
   NODE_OPTIONS: --max-old-space-size=6144
-  NDK_VERSION: "27.2.12479018"
+  # The runner image's NDK, which mpv-android's own release is built with too.
+  NDK_VERSION: "30.0.16248370"
 
 jobs:
   apk:
@@ -70,7 +71,9 @@ jobs:
           sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n1)
           yes | "$sdkmanager" --licenses > /dev/null || true
           "$sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" "ndk;${NDK_VERSION}"
+          # Tauri reads ANDROID_NDK_HOME and the ffmpeg build NDK_HOME: one NDK for both.
           echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@stable
         with:

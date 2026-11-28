@@ -71,22 +71,8 @@ reqwest = { version = "0.12", default-features = false, features = [
 ] }
 flate2 = "1"
 tar = "0.4"
-plist = { version = "1.9", optional = true }
 zip = { version = "4", default-features = false, features = ["deflate-flate2", "aes-crypto"] }
 zeroize = "1"
-sevenz-rust2 = { optional = true, version = "=0.20.2", default-features = false, features = [
-  "aes256",
-  "bzip2",
-  "ppmd",
-  "deflate",
-] }
-unrar_sys = { optional = true, path = "vendor/unrar_sys" }
-hadris-iso = { optional = true, version = "=2.5.0", default-features = false, features = [
-  "std",
-  "sync",
-  "joliet",
-] }
-harbor-udfread = { optional = true, path = "vendor/harbor-udfread" }
 regex = "1"
 encoding_rs = "0.8"
 quick-xml = { version = "=0.38.4", features = ["serialize"] }
@@ -138,6 +124,22 @@ whisper-rs = { version = "0.14", optional = true }
 #   root: on Android they compile to an empty crate and every path into them is
 #   unresolved. updater and process declare Android support level "none".
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Games, which Android does not build: unrar_sys is C++ that does not compile
+# against bionic.
+plist = { version = "1.9", optional = true }
+sevenz-rust2 = { optional = true, version = "=0.20.2", default-features = false, features = [
+  "aes256",
+  "bzip2",
+  "ppmd",
+  "deflate",
+] }
+unrar_sys = { optional = true, path = "vendor/unrar_sys" }
+hadris-iso = { optional = true, version = "=2.5.0", default-features = false, features = [
+  "std",
+  "sync",
+  "joliet",
+] }
+harbor-udfread = { optional = true, path = "vendor/harbor-udfread" }
 leveldb-sys = { optional = true, path = "vendor/leveldb-sys", features = ["snappy"] }
 trash = { version = "=5.2.9", optional = true }
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
