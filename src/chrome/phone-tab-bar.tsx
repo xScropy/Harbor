@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Ellipsis, Settings as SettingsIcon, X } from "lucide-react";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { useT } from "@/lib/i18n";
@@ -24,6 +24,22 @@ export function PhoneTabBar() {
   const [pinFor, setPinFor] = useState<View | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
+  // Bottom-anchored chrome (the music dock) sits above the bar while it shows.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (chromeHidden) {
+      root.style.removeProperty("--harbor-phone-tabbar");
+      return;
+    }
+    root.style.setProperty(
+      "--harbor-phone-tabbar",
+      "calc(4rem + env(safe-area-inset-bottom, 0px))",
+    );
+    return () => {
+      root.style.removeProperty("--harbor-phone-tabbar");
+    };
+  }, [chromeHidden]);
+
   const items = applyNavCustomization(
     useAvailableNavItems(),
     usePreviewNavCustomization(settings.navCustomization),
@@ -37,7 +53,10 @@ export function PhoneTabBar() {
   });
   const primary = visible.slice(0, PRIMARY_TABS);
   const overflow = visible.slice(PRIMARY_TABS);
-  const moreActive = view === "settings" || overflow.some((it) => it.view === view);
+  // Settings stays reachable even when the nav customisation leaves it out.
+  const settingsInNav = visible.some((it) => it.view === "settings");
+  const moreActive =
+    (view === "settings" && !settingsInNav) || overflow.some((it) => it.view === view);
 
   const navigate = (it: NavItem) => {
     setMoreOpen(false);
@@ -53,7 +72,7 @@ export function PhoneTabBar() {
       <nav
         aria-hidden={chromeHidden}
         data-phone-tab-bar
-        className={`fixed inset-x-0 bottom-0 z-[60] border-t border-edge-soft bg-surface/95 backdrop-blur-xl transition-opacity duration-200 ${chromeHidden ? "pointer-events-none opacity-0" : "opacity-100"}`}
+        className={`fixed inset-x-0 bottom-0 z-40 border-t border-edge-soft bg-surface/95 backdrop-blur-xl transition-opacity duration-200 ${chromeHidden ? "pointer-events-none opacity-0" : "opacity-100"}`}
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <div className="flex h-16 items-stretch">
@@ -78,7 +97,7 @@ export function PhoneTabBar() {
       </nav>
       {moreOpen && (
         <div
-          className="fixed inset-0 z-[70] flex flex-col justify-end bg-black/50"
+          className="fixed inset-0 z-[45] flex flex-col justify-end bg-black/50"
           onClick={() => setMoreOpen(false)}
         >
           <div
@@ -110,16 +129,18 @@ export function PhoneTabBar() {
                   {it.render(view === it.view)}
                 </SheetButton>
               ))}
-              <SheetButton
-                label={t("Settings")}
-                active={view === "settings"}
-                onClick={() => {
-                  setMoreOpen(false);
-                  setView("settings");
-                }}
-              >
-                <SettingsIcon size={26} strokeWidth={2.2} />
-              </SheetButton>
+              {!settingsInNav && (
+                <SheetButton
+                  label={t("Settings")}
+                  active={view === "settings"}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setView("settings");
+                  }}
+                >
+                  <SettingsIcon size={26} strokeWidth={2.2} />
+                </SheetButton>
+              )}
             </div>
           </div>
         </div>

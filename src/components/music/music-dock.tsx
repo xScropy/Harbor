@@ -561,7 +561,7 @@ export function MusicDock() {
               : {}),
           } as CSSProperties
         }
-        className="pointer-events-none fixed bottom-0 z-[120] flex items-end"
+        className="pointer-events-none fixed bottom-[var(--harbor-phone-tabbar,0px)] z-[120] flex items-end"
       >
         <div className="music-dock-tab pointer-events-auto">
           <span className="music-dock-tab-line" aria-hidden="true">
@@ -688,7 +688,7 @@ export function MusicDock() {
               : {}),
           } as CSSProperties
         }
-        className="music-dock-auto-hide @container fixed bottom-0 z-[120] border-t border-edge bg-canvas text-ink"
+        className="music-dock-auto-hide @container fixed bottom-[var(--harbor-phone-tabbar,0px)] z-[120] border-t border-edge bg-canvas text-ink"
       >
         {appearance.gifVisualizer && appearance.gifId
           ? !expanded && <MusicGifVisualizer track={current} playing={player.phase === "playing"} />

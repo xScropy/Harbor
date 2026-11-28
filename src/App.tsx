@@ -1073,7 +1073,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
   // A phone always takes the sidebar layout, whose sidebar becomes the bottom
   // tab bar: it keeps the top bar's search and back, and no other layout's
   // chrome fits a 400px-wide screen.
-  const layout = kid || isPhoneLayout() ? "sidebar" : baseLayout;
+  const phoneLayout = isPhoneLayout();
+  const layout = kid || phoneLayout ? "sidebar" : baseLayout;
   const themeHasTopbar =
     layout === "sidebar" ||
     layout === "dracula" ||
@@ -1821,7 +1822,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
       <div
         data-harbor-shell
         data-sidebar-rail={
-          sidebarShown && settings.sidebarCollapsed && !chromeHidden ? "" : undefined
+          sidebarShown && !phoneLayout && settings.sidebarCollapsed && !chromeHidden
+            ? ""
+            : undefined
         }
         data-games-library={gamesTop ? "" : undefined}
         data-games-layout={gamesTop ? layout : undefined}
@@ -1845,11 +1848,12 @@ function Shell({ onReady }: { onReady?: () => void }) {
           }
         }}
         data-kids={kidsTop || kid ? "on" : undefined}
-        data-phone-tabs={sidebarShown && isPhoneLayout() && !chromeHidden ? "" : undefined}
+        data-phone-tabs={sidebarShown && phoneLayout && !chromeHidden ? "" : undefined}
         className="relative flex h-full"
       >
         <div data-harbor-native-backdrop className="relative flex h-full min-w-0 flex-1">
-          {sidebarShown && (isPhoneLayout() ? <PhoneTabBar /> : <Sidebar />)}
+          {sidebarShown && !phoneLayout && <Sidebar />}
+          {sidebarShown && phoneLayout && <PhoneTabBar />}
           {!settingsTop &&
             !playerActive &&
             !standaloneLive &&

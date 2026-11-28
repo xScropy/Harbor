@@ -67,7 +67,10 @@ class HarborPlugin(private val activity: Activity) : Plugin(activity) {
         parent.addView(
             surface,
             0,
-            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
         )
     }
 
@@ -143,18 +146,24 @@ class HarborPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(MulticastArgs::class.java)
         try {
             synchronized(multicastHolders) {
-                if (args.enabled) multicastHolders.add(args.holder) else multicastHolders.remove(args.holder)
-            }
-            if (multicastHolders.isNotEmpty()) {
-                val lock = multicastLock ?: run {
-                    val wifi = activity.applicationContext
-                        .getSystemService(Context.WIFI_SERVICE) as WifiManager
-                    wifi.createMulticastLock("harbor-discovery").apply { setReferenceCounted(false) }
+                if (args.enabled) {
+                    multicastHolders.add(args.holder)
+                } else {
+                    multicastHolders.remove(args.holder)
                 }
-                if (!lock.isHeld) lock.acquire()
-                multicastLock = lock
-            } else {
-                multicastLock?.let { if (it.isHeld) it.release() }
+                if (multicastHolders.isNotEmpty()) {
+                    val lock = multicastLock ?: run {
+                        val wifi = activity.applicationContext
+                            .getSystemService(Context.WIFI_SERVICE) as WifiManager
+                        wifi.createMulticastLock("harbor-discovery").apply {
+                            setReferenceCounted(false)
+                        }
+                    }
+                    if (!lock.isHeld) lock.acquire()
+                    multicastLock = lock
+                } else {
+                    multicastLock?.let { if (it.isHeld) it.release() }
+                }
             }
             invoke.resolve()
         } catch (e: Exception) {

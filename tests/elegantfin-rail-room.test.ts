@@ -110,6 +110,7 @@ const COLLAPSED_ON_HOME: State = {
   topKind: "home",
   player: null,
   kid: null,
+  phoneLayout: false,
   baseLayout: "sidebar",
   settings: { sidebarCollapsed: true },
   chromeHidden: false,
@@ -143,6 +144,8 @@ const STATES: { name: string; change: State; rail: boolean; room: boolean }[] = 
   { name: "Live with its own page", change: { topKind: "live" }, rail: false, room: false },
   { name: "the player", change: { player: {} }, rail: false, room: false },
   { name: "a layout without it", change: { baseLayout: "topdock" }, rail: false, room: false },
+  // The phone app swaps the sidebar for a bottom tab bar.
+  { name: "a phone", change: { phoneLayout: true }, rail: false, room: false },
 ];
 
 for (const { name, change, rail, room } of STATES) {
