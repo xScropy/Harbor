@@ -12,8 +12,18 @@
         "label": "main",
         "title": "Harbor",
         "url": "index.html",
-        "backgroundColor": [8, 9, 10, 255]
+        "backgroundColor": [
+          8,
+          9,
+          10,
+          255
+        ]
       }
     ]
+  },
+  "bundle": {
+    "android": {
+      "minSdkVersion": 26
+    }
   }
 }
