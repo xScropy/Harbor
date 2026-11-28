@@ -13,6 +13,7 @@ import android.view.SurfaceView
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -182,13 +183,13 @@ class HarborPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    override fun onPause() = reportPip()
+    override fun onPause(activity: AppCompatActivity) = reportPip()
 
-    override fun onResume() = reportPip()
+    override fun onResume(activity: AppCompatActivity) = reportPip()
 
-    override fun onStop() = reportPip()
+    override fun onStop(activity: AppCompatActivity) = reportPip()
 
-    override fun onDestroy() {
+    override fun onDestroy(activity: AppCompatActivity) {
         multicastLock?.let { if (it.isHeld) it.release() }
         multicastLock = null
     }
