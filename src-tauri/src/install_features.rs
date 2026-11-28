@@ -44,8 +44,9 @@ pub fn install_features() -> InstallFeatures {
     let disabled = disabled_features();
     let on = |key: &str| !disabled.iter().any(|off| off == key);
     InstallFeatures {
-        plugins: cfg!(feature = "plugins") && on("plugins"),
-        games: cfg!(feature = "games") && on("games"),
+        // Games and native plugins are desktop modules; Android builds them out.
+        plugins: cfg!(all(desktop, feature = "plugins")) && on("plugins"),
+        games: cfg!(all(desktop, feature = "games")) && on("games"),
         music: cfg!(feature = "music") && on("music"),
         ebook: on("ebook"),
         manga: on("manga"),
@@ -66,7 +67,7 @@ pub(crate) fn games_enabled() -> bool {
     install_features().games
 }
 
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 pub(crate) fn music_enabled() -> bool {
     install_features().music
 }

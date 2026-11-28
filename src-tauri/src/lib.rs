@@ -1,5 +1,8 @@
 #[cfg(all(desktop, feature = "music"))]
 mod ytmusic;
+#[cfg(all(target_os = "android", feature = "music"))]
+#[path = "ytmusic_android.rs"]
+mod ytmusic;
 // Modules that build on every target, desktop and Android alike. Nothing in
 // here may reach a `#[cfg(desktop)]` tauri API: every Window setter (show,
 // hide, close, set_size, set_position, set_focus, set_always_on_top,
@@ -25,7 +28,7 @@ mod http_redirect;
 mod local_lib;
 mod log_privacy;
 mod media_server;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod identity;
 #[cfg(windows)]
 mod native_context_menu;
@@ -88,6 +91,9 @@ mod display_fit;
 mod window_placement;
 #[cfg(desktop)]
 mod ytdlp_update;
+#[cfg(target_os = "android")]
+#[path = "ytdlp_android.rs"]
+mod ytdlp_update;
 #[cfg(all(desktop, feature = "music"))]
 mod dj_deck;
 #[cfg(any(desktop, target_os = "android"))]
@@ -100,7 +106,7 @@ mod external_player;
 mod fullscreen;
 #[cfg(all(desktop, feature = "games"))]
 mod games;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod harbor_lan;
 #[cfg(desktop)]
 mod hdr_overlay;
@@ -110,6 +116,7 @@ mod installer_handoff;
 #[cfg(desktop)]
 mod media_controls;
 // Separate always-on-top windows; Android has exactly one webview.
+mod multicast;
 #[cfg(desktop)]
 mod modal_overlay;
 #[cfg(desktop)]
@@ -137,7 +144,7 @@ pub fn verify_linux_hdr_runtime() -> Result<String, String> {
 mod mpv_render_mac;
 #[cfg(desktop)]
 mod multiview;
-#[cfg(all(desktop, feature = "music"))]
+#[cfg(all(any(desktop, target_os = "android"), feature = "music"))]
 mod music;
 #[cfg(desktop)]
 mod pip;

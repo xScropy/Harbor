@@ -134,11 +134,14 @@ pub fn harbor_lan_identity() -> HarborIdentity {
 
 #[tauri::command]
 pub fn harbor_lan_advertise(
+    app: tauri::AppHandle,
     port: Option<u16>,
     commandable: bool,
     theme: Option<String>,
 ) -> Result<String, String> {
     let daemon = advert_daemon().ok_or_else(|| "mdns daemon unavailable".to_string())?;
+    // Held until stop: answering mDNS queries needs inbound multicast too.
+    crate::multicast::hold(&app, "lan-advertise", true);
     let me = identity();
     let port = port.unwrap_or(crate::web_server::WEB_PORT);
 
@@ -180,7 +183,8 @@ pub fn harbor_lan_advertise(
 }
 
 #[tauri::command]
-pub fn harbor_lan_stop_advertise() {
+pub fn harbor_lan_stop_advertise(app: tauri::AppHandle) {
+    crate::multicast::hold(&app, "lan-advertise", false);
     let Some(daemon) = advert_daemon() else {
         return;
     };
@@ -195,10 +199,14 @@ pub fn harbor_lan_stop_advertise() {
 }
 
 #[tauri::command]
-pub async fn harbor_lan_discover(timeout_ms: Option<u64>) -> Vec<HarborInstance> {
+pub async fn harbor_lan_discover(
+    app: tauri::AppHandle,
+    timeout_ms: Option<u64>,
+) -> Vec<HarborInstance> {
     let window = timeout_ms.unwrap_or(DEFAULT_DISCOVER_MS).clamp(400, 8000);
     let me = instance_id().to_string();
-    tokio::task::spawn_blocking(move || -> Vec<HarborInstance> {
+    crate::multicast::hold(&app, "lan-discovery", true);
+    let found = tokio::task::spawn_blocking(move || -> Vec<HarborInstance> {
         let Ok(daemon) = ServiceDaemon::new() else {
             return Vec::new();
         };
@@ -254,5 +262,7 @@ pub async fn harbor_lan_discover(timeout_ms: Option<u64>) -> Vec<HarborInstance>
         out
     })
     .await
-    .unwrap_or_default()
+    .unwrap_or_default();
+    crate::multicast::hold(&app, "lan-discovery", false);
+    found
 }

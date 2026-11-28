@@ -59,7 +59,14 @@ pub fn run() {
             stream_proxy::ProxyState::placeholder()
         });
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "music")]
+    let builder = if crate::install_features::music_enabled() {
+        builder.manage(crate::music::MusicState::new())
+    } else {
+        builder
+    };
+    builder
         .plugin(
             tauri_plugin_opener::Builder::new()
                 .open_js_links_on_click(false)
@@ -72,10 +79,14 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_harbor_android::init())
+        // Calendar reminders and webhooks fall back to this plugin off desktop.
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(proxy_state)
         .manage(mpv::MpvState::new())
         .manage(crate::thumbs::ThumbsState::new())
         .manage(crate::dvr::DvrState::new())
+        .manage(crate::identity::IdentityState::default())
         .manage(download::DownloadState::new())
         .setup(|app| {
             if let Err(error) = crash_report::initialize(app.handle()) {
@@ -83,11 +94,16 @@ pub fn run() {
             }
             torrent_engine::ensure_started_on_setup(app.handle());
             crate::mpv_android::set_app_handle(app.handle());
+            #[cfg(feature = "music")]
+            if crate::install_features::music_enabled() {
+                crate::music::initialize(app.handle()).map_err(std::io::Error::other)?;
+            }
             gamepad::spawn(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             crate::dlna::lan_ip,
+            crate::install_features::install_features,
             window_fullscreen_enter,
             window_fullscreen_exit,
             android_enter_pip,
@@ -204,6 +220,247 @@ pub fn run() {
             crate::dvr::dvr_list,
             crate::dvr::dvr_default_dir,
             crate::dvr::dvr_reveal,
+            #[cfg(feature = "music")]
+            crate::music::music_health,
+            #[cfg(feature = "music")]
+            crate::music::music_source_candidates,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_status,
+            #[cfg(feature = "music")]
+            crate::music::music_soloist_status,
+            #[cfg(feature = "music")]
+            crate::music::music_soloist_configure,
+            #[cfg(feature = "music")]
+            crate::music::music_soloist_start,
+            #[cfg(feature = "music")]
+            crate::music::music_soloist_stop,
+            #[cfg(feature = "music")]
+            crate::music::music_soloist_set_engine,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_connect,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_device_start,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_device_poll,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_device_cancel,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_browse_connect,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_disconnect,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_devices,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_set_device,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_device,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_library_page,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_create_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_add_to_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_remove_from_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_rename_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_set_playlist_cover,
+            #[cfg(feature = "music")]
+            crate::music::music_lastfm_auth,
+            #[cfg(feature = "music")]
+            crate::music::music_lastfm_complete_auth,
+            #[cfg(feature = "music")]
+            crate::music::music_lastfm_status,
+            #[cfg(feature = "music")]
+            crate::music::run_connector_worker,
+            #[cfg(feature = "music")]
+            crate::music::music_search,
+            #[cfg(feature = "music")]
+            crate::music::music_resolve_stream,
+            #[cfg(feature = "music")]
+            crate::music::music_db_init,
+            #[cfg(feature = "music")]
+            crate::music::music_track_upsert,
+            #[cfg(feature = "music")]
+            crate::music::music_track_get,
+            #[cfg(feature = "music")]
+            crate::music::music_resolve_cached,
+            #[cfg(feature = "music")]
+            crate::music::music_get_liked,
+            #[cfg(feature = "music")]
+            crate::music::music_set_liked,
+            #[cfg(feature = "music")]
+            crate::music::music_get_recents,
+            #[cfg(feature = "music")]
+            crate::music::music_add_recent,
+            #[cfg(feature = "music")]
+            crate::music::music_get_queue,
+            #[cfg(feature = "music")]
+            crate::music::music_set_queue,
+            #[cfg(feature = "music")]
+            crate::music::music_list_albums,
+            #[cfg(feature = "music")]
+            crate::music::music_list_artists,
+            #[cfg(feature = "music")]
+            crate::music::music_list_playlists,
+            #[cfg(feature = "music")]
+            crate::music::music_create_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_add_to_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_add_tracks_to_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_rename_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_delete_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_reorder_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_remove_from_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_play_track,
+            #[cfg(feature = "music")]
+            crate::music::music_spotify_preload,
+            #[cfg(feature = "music")]
+            crate::music::music_engine_pause,
+            #[cfg(feature = "music")]
+            crate::music::music_paused_for_video,
+            #[cfg(feature = "music")]
+            crate::music::music_resume_after_video,
+            #[cfg(feature = "music")]
+            crate::music::music_engine_seek,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_loop,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_scratch,
+            #[cfg(feature = "music")]
+            crate::music::music_prewarm_track,
+            #[cfg(feature = "music")]
+            crate::music::music_scratch_window,
+            #[cfg(feature = "music")]
+            crate::music::music_scratch_hold,
+            #[cfg(feature = "music")]
+            crate::music::music_cable_status,
+            #[cfg(feature = "music")]
+            crate::music::music_cable_create,
+            #[cfg(feature = "music")]
+            crate::music::music_cable_destroy,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_play,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_pause,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_seek,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_volume,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_stop,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_states,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_primary,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_crossfade,
+            #[cfg(feature = "music")]
+            crate::music::music_deck_crossfade_get,
+            #[cfg(feature = "music")]
+            crate::music::music_fx_set,
+            #[cfg(feature = "music")]
+            crate::music::music_fx_clear,
+            #[cfg(feature = "music")]
+            crate::music::music_fx_get,
+            #[cfg(feature = "music")]
+            crate::music::music_engine_set_volume,
+            #[cfg(feature = "music")]
+            crate::music::music_audio_devices,
+            #[cfg(feature = "music")]
+            crate::music::music_audio_settings_get,
+            #[cfg(feature = "music")]
+            crate::music::music_audio_meter_set_enabled,
+            #[cfg(feature = "music")]
+            crate::music::music_audio_meter_snapshot,
+            #[cfg(feature = "music")]
+            crate::music::music_audio_settings_set,
+            #[cfg(feature = "music")]
+            crate::music::music_export_filtered,
+            #[cfg(feature = "music")]
+            crate::music::music_broadcast_targets,
+            #[cfg(feature = "music")]
+            crate::music::music_broadcast_start,
+            #[cfg(feature = "music")]
+            crate::music::music_broadcast_stop,
+            #[cfg(feature = "music")]
+            crate::music::music_broadcast_status,
+            #[cfg(feature = "music")]
+            crate::music::music_engine_stop,
+            #[cfg(feature = "music")]
+            crate::music::music_engine_state,
+            #[cfg(feature = "music")]
+            crate::music::trace::music_playback_diagnostics,
+            #[cfg(feature = "music")]
+            crate::music::trace::music_playback_startup_timeout,
+            #[cfg(feature = "music")]
+            crate::music::music_home_rows,
+            #[cfg(feature = "music")]
+            crate::music::music_browse_connector,
+            #[cfg(feature = "music")]
+            crate::music::music_library_rows,
+            #[cfg(feature = "music")]
+            crate::music::music_album_tracks,
+            #[cfg(feature = "music")]
+            crate::music::music_artist_top,
+            #[cfg(feature = "music")]
+            crate::music::music_artist_catalog,
+            #[cfg(feature = "music")]
+            crate::music::music_artist_rows,
+            #[cfg(feature = "music")]
+            crate::music::music_catalog_playlist_tracks,
+            #[cfg(feature = "music")]
+            crate::music::music_catalog_playlist_page,
+            #[cfg(feature = "music")]
+            crate::music::music_import_linked_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_sync_linked_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_unlink_playlist,
+            #[cfg(feature = "music")]
+            crate::music::music_station_tracks,
+            #[cfg(feature = "music")]
+            crate::music::music_search_typed,
+            #[cfg(feature = "music")]
+            crate::music::music_video_stream,
+            #[cfg(feature = "music")]
+            crate::music::music_search_videos,
+            #[cfg(feature = "music")]
+            crate::music::music_search_video_page,
+            #[cfg(feature = "music")]
+            crate::music::music_video_titles,
+            #[cfg(feature = "music")]
+            crate::music::music_connections,
+            #[cfg(feature = "music")]
+            crate::music::music_connect,
+            #[cfg(feature = "music")]
+            crate::music::music_disconnect,
+            #[cfg(feature = "music")]
+            crate::music::music_local_scan,
+            #[cfg(feature = "music")]
+            crate::music::music_local_collection,
+            #[cfg(feature = "music")]
+            crate::music::music_import_m3u,
+            #[cfg(feature = "music")]
+            crate::music::music_export_m3u,
+            crate::identity::commands::identity_status,
+            crate::identity::commands::identity_ensure_pack,
+            crate::identity::commands::identity_lookup_batch,
+            crate::identity::commands::identity_entry_bundle,
+            crate::identity::commands::identity_card_hints,
+            crate::identity::commands::identity_window_owners,
+            crate::identity::commands::identity_clear_data,
+            crate::harbor_lan::harbor_lan_identity,
+            crate::harbor_lan::harbor_lan_advertise,
+            crate::harbor_lan::harbor_lan_stop_advertise,
+            crate::harbor_lan::harbor_lan_discover,
             mpv::mpv_probe,
             mpv::mpv_start,
             mpv::mpv_select_preloaded_tracks,
@@ -237,6 +494,8 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
+                #[cfg(feature = "music")]
+                crate::music::shutdown(app_handle);
                 crate::thumbs::shutdown(app_handle);
                 crate::dvr::shutdown(app_handle);
                 stream_proxy::shutdown(app_handle);

@@ -231,6 +231,7 @@ fn endpoint(data: &Path) -> Option<String> {
 
 // Only the process launched by Harbor is eligible for visualizer capture.
 // Never fall back to the Windows system-output mix.
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub(super) fn managed_pid() -> Option<u32> {
     let mut guard = child().lock().ok()?;
     let process = guard.as_mut()?;

@@ -28,6 +28,12 @@ class FlagArgs {
 }
 
 @InvokeArg
+class MulticastArgs {
+    var enabled: Boolean = false
+    var holder: String = "default"
+}
+
+@InvokeArg
 class OrientationArgs {
     var mode: String = "auto"
 }
@@ -41,6 +47,8 @@ class PipArgs {
 @TauriPlugin
 class HarborPlugin(private val activity: Activity) : Plugin(activity) {
     private var multicastLock: WifiManager.MulticastLock? = null
+    // Cast scans and LAN advertising overlap; the lock is held while any holder wants it.
+    private val multicastHolders = mutableSetOf<String>()
     private var inPip = false
 
     override fun load(webView: WebView) {
@@ -132,9 +140,12 @@ class HarborPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun setMulticastLock(invoke: Invoke) {
-        val args = invoke.parseArgs(FlagArgs::class.java)
+        val args = invoke.parseArgs(MulticastArgs::class.java)
         try {
-            if (args.enabled) {
+            synchronized(multicastHolders) {
+                if (args.enabled) multicastHolders.add(args.holder) else multicastHolders.remove(args.holder)
+            }
+            if (multicastHolders.isNotEmpty()) {
                 val lock = multicastLock ?: run {
                     val wifi = activity.applicationContext
                         .getSystemService(Context.WIFI_SERVICE) as WifiManager

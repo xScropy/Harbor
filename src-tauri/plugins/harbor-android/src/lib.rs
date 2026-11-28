@@ -26,6 +26,13 @@ struct Flag {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct Multicast<'a> {
+    enabled: bool,
+    holder: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Orientation<'a> {
     mode: &'a str,
 }
@@ -76,9 +83,10 @@ impl<R: Runtime> HarborAndroid<R> {
     }
 
     /// Android drops inbound multicast on Wi-Fi unless a lock is held, which
-    /// silently empties every mDNS and SSDP discovery result.
-    pub fn set_multicast_lock(&self, enabled: bool) -> Result<(), String> {
-        self.call("setMulticastLock", Flag { enabled })
+    /// silently empties every mDNS and SSDP discovery result. The lock stays
+    /// held while any `holder` has it enabled.
+    pub fn set_multicast_lock(&self, holder: &str, enabled: bool) -> Result<(), String> {
+        self.call("setMulticastLock", Multicast { enabled, holder })
     }
 }
 

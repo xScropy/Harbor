@@ -238,6 +238,7 @@ pub fn shutdown(app: &tauri::AppHandle) {
     m3u::shutdown_host();
 }
 
+#[cfg(desktop)]
 pub fn try_run_connector_worker() -> bool {
     worker::try_run_from_args()
 }

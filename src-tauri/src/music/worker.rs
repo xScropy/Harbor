@@ -1,3 +1,6 @@
+// Android builds the connector package model but never launches the worker
+// process (see `run`), so its process-side items are unused there.
+#![cfg_attr(target_os = "android", allow(dead_code))]
 use super::worker_policy::{
     read_json_limited, render_template, resolve_entry, validate_header_name, validate_id,
     validate_manifest, validate_request, validate_url,
@@ -7,9 +10,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "android"))]
 use std::process::Stdio;
 use std::time::Duration;
 use tauri::Manager;
+#[cfg(not(target_os = "android"))]
 use tokio::io::AsyncWriteExt;
 
 const WORKER_FLAG: &str = "--harbor-music-connector-worker";
@@ -84,6 +89,24 @@ pub async fn run(
     request: ConnectorWorkerRequest,
 ) -> Result<ConnectorWorkerResponse, String> {
     validate_request(&request)?;
+    // Connectors run isolated in a child copy of Harbor's executable. An Android
+    // app is not an executable it can relaunch, so they are not offered there
+    // rather than being run in-process without that isolation.
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, connector_id);
+        Err("Custom music connectors are not available on Android".into())
+    }
+    #[cfg(not(target_os = "android"))]
+    run_in_child(app, connector_id, request).await
+}
+
+#[cfg(not(target_os = "android"))]
+async fn run_in_child(
+    app: &tauri::AppHandle,
+    connector_id: &str,
+    request: ConnectorWorkerRequest,
+) -> Result<ConnectorWorkerResponse, String> {
     let (manifest_path, entry_path, manifest) = load_package(app, connector_id)?;
     validate_manifest(&manifest)?;
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;

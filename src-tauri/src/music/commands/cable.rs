@@ -11,7 +11,10 @@ pub const CABLE_MIC_LABEL: &str = "Harbor Virtual Mic";
 pub const CABLE_MONITOR_LABEL: &str = "Monitor of Harbor Broadcast";
 #[allow(dead_code)]
 pub const CABLE_RATE: u32 = 48_000;
+// Validated only by the platform cable backends, which Android has none of.
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub const CABLE_RATE_MIN: u32 = 8_000;
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub const CABLE_RATE_MAX: u32 = 768_000;
 
 #[cfg(target_os = "linux")]

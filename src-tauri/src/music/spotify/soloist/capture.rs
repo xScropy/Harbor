@@ -4,6 +4,7 @@
 //! capture only the managed Soloist process output via WASAPI process loopback.
 //! Never capture the system mix, create a second player, or persist PCM.
 //! Other platforms return unavailable until their process-specific taps exist.
+#![cfg_attr(target_os = "android", allow(dead_code))]
 use crate::music::engine::{MusicMeterChannel, MusicMeterSnapshot};
 use realfft::RealFftPlanner;
 use std::sync::{Arc, Mutex, OnceLock};
