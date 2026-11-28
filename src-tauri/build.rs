@@ -166,6 +166,33 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib");
     }
 
+    if target_os == "android" {
+        // The mpv-android runtime lives in the harbor-android plugin's jniLibs,
+        // which Gradle merges into the APK, so the libraries this links against
+        // are the same files that ship.
+        let abi = match std::env::var("CARGO_CFG_TARGET_ARCH")
+            .unwrap_or_default()
+            .as_str()
+        {
+            "aarch64" => "arm64-v8a",
+            "arm" => "armeabi-v7a",
+            "x86_64" => "x86_64",
+            "x86" => "x86",
+            other => panic!("unsupported Android architecture {other}"),
+        };
+        let libs = manifest
+            .join("plugins/harbor-android/android/src/main/jniLibs")
+            .join(abi);
+        println!("cargo:rerun-if-changed={}", libs.display());
+        if !libs.join("libmpv.so").is_file() {
+            println!(
+                "cargo:warning=libmpv.so is missing from {}. Run `pnpm setup:libmpv-android` before building the Android app.",
+                libs.display()
+            );
+        }
+        println!("cargo:rustc-link-search=native={}", libs.display());
+    }
+
     let _ = manifest;
     tauri_build::build()
 }

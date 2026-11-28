@@ -30,6 +30,7 @@ export function osClass(): OsClass {
 export function applyOsDataset(): void {
   if (typeof document === "undefined") return;
   document.documentElement.dataset.os = osClass();
+  if (isPhoneLayout()) document.documentElement.dataset.form = "phone";
 }
 
 export function isLinuxDesktop(): boolean {
@@ -64,6 +65,29 @@ export function isAndroidTv(): boolean {
   const ua = (navigator.userAgent || "").toLowerCase();
   cachedTv = TV_UA.test(ua) || ua.includes("android tv") || ua.includes("google tv");
   return cachedTv;
+}
+
+let cachedPhone: boolean | null = null;
+
+/**
+ * The Android app on a phone: the full app with a bottom tab bar in place of
+ * the sidebar. Decided from the screen's short side, not the window, so a
+ * rotation or split-screen never swaps the whole navigation mid-session; a
+ * tablet (600dp and up) keeps the desktop layout. `?phone=1` forces it in a
+ * browser for layout work.
+ */
+export function isPhoneLayout(): boolean {
+  if (cachedPhone !== null) return cachedPhone;
+  let forced = false;
+  try {
+    forced = new URLSearchParams(window.location.search).get("phone") === "1";
+  } catch {
+    /* ignore */
+  }
+  const shortSide =
+    typeof screen === "undefined" ? Infinity : Math.min(screen.width, screen.height);
+  cachedPhone = forced || (isAndroid() && !isAndroidTv() && shortSide < 600);
+  return cachedPhone;
 }
 
 export function isMobileDevice(): boolean {

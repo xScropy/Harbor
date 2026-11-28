@@ -2750,6 +2750,7 @@ dependencies = [
  "hound",
  "httpdate",
  "image",
+ "jni 0.21.1",
  "leveldb-sys",
  "libc",
  "libmpv2",
@@ -2795,6 +2796,7 @@ dependencies = [
  "tauri-plugin-deep-link",
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
+ "tauri-plugin-harbor-android",
  "tauri-plugin-http",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
@@ -7591,6 +7593,15 @@ dependencies = [
  "thiserror 2.0.18",
  "toml 0.9.12+spec-1.1.0",
  "url",
+]
+
+[[package]]
+name = "tauri-plugin-harbor-android"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

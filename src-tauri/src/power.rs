@@ -232,7 +232,7 @@ mod linux {
 static TOKEN: tokio::sync::Mutex<Option<linux::Token>> = tokio::sync::Mutex::const_new(None);
 
 #[tauri::command]
-pub async fn power_inhibit(on: bool) {
+pub async fn power_inhibit(app: tauri::AppHandle, on: bool) {
     #[cfg(target_os = "macos")]
     {
         let mut guard = TOKEN.lock().unwrap();
@@ -257,7 +257,23 @@ pub async fn power_inhibit(on: bool) {
     {
         win::set(on);
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+    // Android has no session-wide inhibitor; the activity's keep-screen-on
+    // flag is the equivalent and lapses by itself when the app leaves the screen.
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_harbor_android::HarborAndroidExt;
+        if let Err(error) = app.harbor_android().keep_screen_on(on) {
+            eprintln!("[harbor::power] {error}");
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = &app;
+    #[cfg(not(any(
+        target_os = "macos",
+        target_os = "linux",
+        windows,
+        target_os = "android"
+    )))]
     {
         let _ = on;
     }

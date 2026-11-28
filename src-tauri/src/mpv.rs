@@ -58,6 +58,7 @@ pub struct MpvStartArgs {
     pub extra_options: Option<String>,
     pub renderer: Option<String>,
     pub force_yuv420p: Option<bool>,
+    #[cfg(desktop)]
     pub separate_display: Option<crate::monitors::MonitorInfo>,
     /// Fill the whole monitor (cover the taskbar) instead of the work area.
     pub separate_cover_taskbar: Option<bool>,
@@ -385,6 +386,38 @@ impl PropertyKind {
             PropertyKind::Node => Format::Node,
         }
     }
+}
+
+// The pop-out captions window, the detached PiP window and the mpv CLI used for
+// clip encoding are desktop-only. Android has one webview and no mpv binary.
+fn captions_window_open(app: &AppHandle) -> bool {
+    #[cfg(desktop)]
+    return crate::captions::captions_is_open(app);
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        false
+    }
+}
+
+fn detached_pip_active(app: &AppHandle) -> bool {
+    #[cfg(desktop)]
+    return app
+        .state::<crate::pip_window::PipWindowState>()
+        .active
+        .load(std::sync::atomic::Ordering::SeqCst);
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        false
+    }
+}
+
+fn locate_mpv_binary() -> Option<std::path::PathBuf> {
+    #[cfg(desktop)]
+    return crate::thumbs::locate_mpv();
+    #[cfg(not(desktop))]
+    None
 }
 
 #[cfg(unix)]
@@ -840,6 +873,15 @@ fn apply_pre_init(
             set("start", &format!("{}", start));
         }
     }
+    #[cfg(target_os = "android")]
+    crate::mpv_android::apply_pre_init(
+        &set,
+        &|wid| {
+            init.set_property("wid", wid)
+                .map_err(|e| format!("set wid={wid}: {e}"))
+        },
+        args.renderer.as_deref(),
+    );
     for (key, value) in &joined_init_only {
         set(key, value);
     }
@@ -1096,7 +1138,7 @@ pub async fn mpv_start(
     let separate_screen_for_init = None;
     #[cfg(not(windows))]
     let separate_screen_size_for_init = None;
-    #[cfg(feature = "music")]
+    #[cfg(all(desktop, feature = "music"))]
     if let Err(error) = crate::music::pause_for_video(&app).await {
         eprintln!("[harbor::music] could not pause for video: {error}");
     }
@@ -1213,6 +1255,8 @@ pub async fn mpv_start(
     })?;
 
     let mpv = Arc::new(mpv);
+    #[cfg(target_os = "android")]
+    crate::mpv_android::attach_session(&mpv);
 
     // Never write the demuxer cache to disk. Debrid and HTTPS streams stay in
     // RAM (bounded by demuxer-max-bytes); mpv's disk cache is append-only and
@@ -2846,7 +2890,7 @@ fn spawn_event_loop(
                         }
                     }
                     if let Event::PropertyChange { name, change, .. } = &event {
-                        if *name == "sub-text" && crate::captions::captions_is_open(&app) {
+                        if *name == "sub-text" && captions_window_open(&app) {
                             let text = match change {
                                 PropertyData::Str(s) => s.to_string(),
                                 PropertyData::OsdStr(s) => s.to_string(),
@@ -3279,11 +3323,7 @@ pub async fn mpv_set_geometry(
 ) -> Result<(), String> {
     // The detached window owns the live surface and resizes it through its own
     // fit command. Late geometry updates from Harbor must not move that surface.
-    if app
-        .state::<crate::pip_window::PipWindowState>()
-        .active
-        .load(std::sync::atomic::Ordering::SeqCst)
-    {
+    if detached_pip_active(&app) {
         return Ok(());
     }
     #[cfg(windows)]
@@ -3335,6 +3375,37 @@ pub async fn mpv_set_geometry(
     #[cfg(all(not(windows), not(target_os = "macos")))]
     let _ = app;
 
+    // The Android surface always covers the activity, so the player's rect is
+    // expressed as margins inside it rather than as a window geometry.
+    #[cfg(target_os = "android")]
+    {
+        let mpv = {
+            let g = _state.inner.lock().await;
+            g.as_ref()
+                .map(|s| s.mpv.clone())
+                .ok_or_else(|| "mpv not started".to_string())?
+        };
+        let (view_w, view_h) = (geom.css_view_w.max(1.0), geom.css_view_h.max(1.0));
+        let ratio = |v: f64, total: f64| (v / total).clamp(0.0, 1.0);
+        let margins = [
+            ("video-margin-ratio-left", ratio(geom.css_left, view_w)),
+            ("video-margin-ratio-top", ratio(geom.css_top, view_h)),
+            (
+                "video-margin-ratio-right",
+                ratio(view_w - geom.css_left - geom.css_width, view_w),
+            ),
+            (
+                "video-margin-ratio-bottom",
+                ratio(view_h - geom.css_top - geom.css_height, view_h),
+            ),
+        ];
+        for (name, value) in margins {
+            mpv.set_property(name, value)
+                .map_err(|e| format!("{name}: {e}"))?;
+        }
+        return Ok(());
+    }
+
     // Separate window: mpv owns its own placement. The `geom` here is the embed
     // rect measured inside Harbor's layout, which must never be pushed onto the
     // standalone VO window (it sized it to a fraction of the chosen monitor).
@@ -3350,7 +3421,7 @@ pub async fn mpv_set_geometry(
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "android")))]
     {
         let mpv = {
             let g = _state.inner.lock().await;
@@ -4022,7 +4093,7 @@ pub async fn mpv_clip_save(
             .map(|v| v.trim() == "yes")
             .unwrap_or(false);
 
-    let mpv_bin = crate::thumbs::locate_mpv().ok_or_else(|| "mpv binary not found".to_string())?;
+    let mpv_bin = locate_mpv_binary().ok_or_else(|| "mpv binary not found".to_string())?;
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

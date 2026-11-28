@@ -109,12 +109,16 @@ mod install_features;
 mod installer_handoff;
 #[cfg(desktop)]
 mod media_controls;
+// Separate always-on-top windows; Android has exactly one webview.
+#[cfg(desktop)]
 mod modal_overlay;
 #[cfg(desktop)]
 mod monitors;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod mpv;
-#[cfg(desktop)]
+#[cfg(target_os = "android")]
+mod mpv_android;
+#[cfg(any(desktop, target_os = "android"))]
 mod mpv_preload;
 #[cfg(target_os = "linux")]
 mod linux_gamescope;
@@ -139,6 +143,7 @@ mod music;
 mod pip;
 #[cfg(target_os = "macos")]
 mod pip_mac;
+#[cfg(desktop)]
 mod pip_window;
 #[cfg(desktop)]
 mod profile_audio;

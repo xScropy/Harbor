@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge } from "@/lib/player/bridge";
+import { isAndroid } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
 
@@ -126,6 +127,12 @@ export function usePipMode(params: {
     }
     try {
       const { invoke } = await import("@tauri-apps/api/core");
+      // Android shrinks the whole activity; the system owns the way back, and
+      // pip://entered and pip://exited arrive from the activity's own state.
+      if (isAndroid()) {
+        if (!pipMode) await invoke("android_enter_pip", await androidPipAspect(invoke));
+        return;
+      }
       if (pipMode) {
         setPipMode(false);
         setChromeHidden(false);
@@ -148,6 +155,7 @@ export function usePipMode(params: {
     if (!pipMode) return;
     setPipMode(false);
     setChromeHidden(false);
+    if (isAndroid()) return;
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke(nativeDetached.current ? "pip_window_exit" : "window_pip_exit");
@@ -155,4 +163,20 @@ export function usePipMode(params: {
   }, [pipMode, setChromeHidden, detached]);
 
   return { pipMode, togglePipMode, exitPip };
+}
+
+/** The video's display aspect, so the PiP window has no bars. 16:9 when mpv has none yet. */
+async function androidPipAspect(
+  invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>,
+): Promise<{ width: number; height: number }> {
+  try {
+    const [width, height] = await Promise.all([
+      invoke<number>("mpv_get_property", { name: "dwidth" }),
+      invoke<number>("mpv_get_property", { name: "dheight" }),
+    ]);
+    if (width > 0 && height > 0) return { width: Math.round(width), height: Math.round(height) };
+  } catch {
+    /* html5 engine, or no video yet */
+  }
+  return { width: 16, height: 9 };
 }

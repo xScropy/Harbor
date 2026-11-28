@@ -36,6 +36,7 @@ import { HybridTitleBar } from "@/chrome/hybrid-title-bar";
 import { WindowResizeEdges } from "@/chrome/window-resize-edges";
 import { MinUIDock } from "@/chrome/minui-dock";
 import { Sidebar } from "@/chrome/sidebar";
+import { PhoneTabBar } from "@/chrome/phone-tab-bar";
 import { DraculaSidebar } from "@/chrome/dracula-sidebar";
 import { NordSidebar } from "@/chrome/nord-sidebar";
 import { ForestSidebar } from "@/chrome/forest-sidebar";
@@ -62,7 +63,7 @@ import {
 import { synchronizeMediaServer } from "@/lib/media-server/sync";
 import { setNativeMemoryActive } from "@/lib/native-memory";
 import { useOverlayPinned } from "@/lib/overlay-pin";
-import { isMobileWeb, isRemoteRoute } from "@/lib/platform";
+import { isMobileWeb, isPhoneLayout, isRemoteRoute } from "@/lib/platform";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
 import { activeLayout } from "@/lib/theme";
 import { useThemePreview } from "@/lib/theme-preview";
@@ -1069,7 +1070,10 @@ function Shell({ onReady }: { onReady?: () => void }) {
     () => (preview ? preview.layout : activeLayout(settings.theme)),
     [preview, settings.theme],
   );
-  const layout = kid ? "sidebar" : baseLayout;
+  // A phone always takes the sidebar layout, whose sidebar becomes the bottom
+  // tab bar: it keeps the top bar's search and back, and no other layout's
+  // chrome fits a 400px-wide screen.
+  const layout = kid || isPhoneLayout() ? "sidebar" : baseLayout;
   const themeHasTopbar =
     layout === "sidebar" ||
     layout === "dracula" ||
@@ -1841,10 +1845,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
           }
         }}
         data-kids={kidsTop || kid ? "on" : undefined}
+        data-phone-tabs={sidebarShown && isPhoneLayout() && !chromeHidden ? "" : undefined}
         className="relative flex h-full"
       >
         <div data-harbor-native-backdrop className="relative flex h-full min-w-0 flex-1">
-          {sidebarShown && <Sidebar />}
+          {sidebarShown && (isPhoneLayout() ? <PhoneTabBar /> : <Sidebar />)}
           {!settingsTop &&
             !playerActive &&
             !standaloneLive &&

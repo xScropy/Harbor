@@ -62,14 +62,17 @@ pub async fn download_delete_file(
             }
         }
     }
-    #[cfg(desktop)]
+    #[cfg(any(desktop, target_os = "android"))]
     let playing = if let Some(state) = app.try_state::<crate::mpv::MpvState>() {
         state.active_file_path().await?.map(PathBuf::from)
     } else {
         None
     };
-    #[cfg(not(desktop))]
-    let playing: Option<PathBuf> = None;
+    #[cfg(not(any(desktop, target_os = "android")))]
+    let playing: Option<PathBuf> = {
+        let _ = app;
+        None
+    };
     remove_download_file(path, playing.as_deref())
 }
 

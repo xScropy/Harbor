@@ -50,6 +50,9 @@ function servePublicMediapipe() {
 
 export default defineConfig(({ mode }) => {
   const android = mode === "android" || process.env.HARBOR_TARGET === "android";
+  // The phone and tablet app: the desktop entry (index.html) in the Android
+  // System WebView, which phones keep current through the Play Store.
+  const androidMobile = mode === "android-mobile";
   const devHost = process.env.TAURI_DEV_HOST;
   return {
     staged: { "*": "vp check --fix" },
@@ -86,13 +89,20 @@ export default defineConfig(({ mode }) => {
             rollupOptions: { input: { tv: "index-tv.html", main: "index.html" } },
           },
         }
-      : {
-          build: {
-            rollupOptions: {
-              input: { main: "index.html", retro: "retro-player.html", tray: "tray.html" },
+      : androidMobile
+        ? {
+            build: {
+              target: "chrome111",
+              rollupOptions: { input: { main: "index.html" } },
             },
-          },
-        }),
+          }
+        : {
+            build: {
+              rollupOptions: {
+                input: { main: "index.html", retro: "retro-player.html", tray: "tray.html" },
+              },
+            },
+          }),
     server: {
       host: devHost || "127.0.0.1",
       port: 1420,

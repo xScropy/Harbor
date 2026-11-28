@@ -14,9 +14,11 @@
 // native playback path (the webview plays it), and no ffmpeg sidecar, so no
 // thumbnails, transcode, DVR, subtitle extract, autosync or trailers.
 
+use tauri_plugin_harbor_android::HarborAndroidExt;
+
 use crate::{
     crash_report, diagnostics, download, ebook_tts, fonts, gamepad, http_fetch, local_lib,
-    media_server, power, proc_mem, settings_store, stream_proxy, streams, stremio_auth,
+    media_server, mpv, power, proc_mem, settings_store, stream_proxy, streams, stremio_auth,
     subtitle_credentials, temp_prune, torrent_engine, transcode, web_server,
 };
 
@@ -47,6 +49,31 @@ fn lan_ip() -> Option<String> {
     None
 }
 
+// Same command names as desktop's fullscreen.rs, so the player's fullscreen
+// toggle works unchanged: immersive mode, locked to landscape while it lasts.
+#[tauri::command]
+fn window_fullscreen_enter(app: tauri::AppHandle) -> Result<(), String> {
+    let android = app.harbor_android();
+    android.set_fullscreen(true)?;
+    android.set_orientation("landscape")
+}
+
+#[tauri::command]
+fn window_fullscreen_exit(
+    app: tauri::AppHandle,
+    restore_position: Option<bool>,
+) -> Result<(), String> {
+    let _ = restore_position;
+    let android = app.harbor_android();
+    android.set_fullscreen(false)?;
+    android.set_orientation("auto")
+}
+
+#[tauri::command]
+fn android_enter_pip(app: tauri::AppHandle, width: u32, height: u32) -> Result<(), String> {
+    app.harbor_android().enter_pip(width, height)
+}
+
 pub fn run() {
     // librqbit speaks rustls, and rustls refuses to work until a process wide
     // crypto provider is installed. Desktop does this too.
@@ -60,25 +87,35 @@ pub fn run() {
         });
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_harbor_android::init())
         .manage(proxy_state)
+        .manage(mpv::MpvState::new())
         .manage(download::DownloadState::new())
         .setup(|app| {
             if let Err(error) = crash_report::initialize(app.handle()) {
                 eprintln!("[harbor::crash-report] initialization failed: {error}");
             }
             torrent_engine::ensure_started_on_setup(app.handle());
+            crate::mpv_android::set_app_handle(app.handle());
             gamepad::spawn(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             lan_ip,
+            window_fullscreen_enter,
+            window_fullscreen_exit,
+            android_enter_pip,
             crate::save_text_file,
             crate::harbor_take_pending_file,
             crate::harbor_set_webview_memory_low,
@@ -145,6 +182,34 @@ pub fn run() {
             power::power_inhibit,
             stremio_auth::stremio_auth_start,
             transcode::cast_ffmpeg_present,
+            mpv::mpv_probe,
+            mpv::mpv_start,
+            mpv::mpv_select_preloaded_tracks,
+            mpv::mpv_command,
+            mpv::mpv_set_property,
+            mpv::mpv_get_property,
+            mpv::mpv_get_seekable_ranges,
+            mpv::mpv_get_property_list,
+            mpv::mpv_vo_passes,
+            mpv::mpv_audio_devices,
+            mpv::mpv_set_geometry,
+            mpv::mpv_force_below,
+            mpv::mpv_export_log,
+            mpv::mpv_set_hdr_stage,
+            mpv::display_hdr_active,
+            mpv::mpv_on_pip_changed,
+            mpv::mpv_screenshot_data_url,
+            mpv::mpv_save_screenshot,
+            mpv::mpv_gif_start,
+            mpv::mpv_gif_stop,
+            mpv::mpv_gif_abort,
+            mpv::mpv_clip_save,
+            mpv::mpv_sub_add,
+            mpv::mpv_sub_remove,
+            mpv::sub_download,
+            mpv::mpv_stop,
+            mpv::mpv_release_media,
+            mpv::mpv_restore_media_surface,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
